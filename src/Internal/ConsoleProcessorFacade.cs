@@ -22,7 +22,11 @@ namespace CommandLinePlus.Internal
         private const int TooManyCandidates = DefaultSubOptionUsed + 1;
         private const int NotEnoughCandidates = TooManyCandidates + 1;
         private const int CmdLineProcessorNotFound = NotEnoughCandidates + 1;
-        private static readonly List<string> _ignoreMethods = new() { nameof(BaseCommandLine.DisplayHelp), nameof(BaseCommandLine.Execute) };
+        private static readonly List<string> _ignoreMethods = [nameof(BaseCommandLine.DisplayHelp), nameof(BaseCommandLine.Execute)];
+#if NET9_0_OR_GREATER
+        private static readonly CompositeFormat HelpOptionFormat = CompositeFormat.Parse(HelpOption);
+        private static readonly CompositeFormat VerbosityOptionFormat = CompositeFormat.Parse(VerbosityOption);
+#endif
         private readonly string _processName;
         private readonly ICommandLineArguments _args;
         private readonly IDisplay _display;
@@ -91,10 +95,9 @@ namespace CommandLinePlus.Internal
 
             Type processorType = processor.GetType();
 
-            List<MethodInfo> methods = processorType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            List<MethodInfo> methods = [.. processorType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                 .Where(m => m.Name.Equals(_args.SubOption, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(m => m.GetParameters().Length)
-                .ToList();
+                .OrderBy(m => m.GetParameters().Length)];
 
             // find a matching method that has the right parameters for those passed, include default parameters if missing etc
             RunResult candidateResult = RunResult.None;
@@ -111,7 +114,7 @@ namespace CommandLinePlus.Internal
             {
                 // no candidate methods found, use default method instead
                 var defaultMethod = processorType.GetMethod(nameof(BaseCommandLine.Execute), BindingFlags.Instance | BindingFlags.Public);
-                resultCode = (int)defaultMethod.Invoke(processor, new object[] { _args.AllArguments() });
+                resultCode = (int)defaultMethod.Invoke(processor, [_args.AllArguments()]);
                 return RunResult.DefaultSubOptionUsed;
             }
 
@@ -128,13 +131,13 @@ namespace CommandLinePlus.Internal
             {
                 MethodInfo method = methods[i];
                 bool isValidCandidate = true;
-                List<object> parameters = new();
-                List<string> errorList = new();
+                List<object> parameters = [];
+                List<string> errorList = [];
 
                 // validate each parameter
                 foreach (ParameterInfo param in method.GetParameters())
                 {
-                    CmdLineAbbreviationAttribute abbreviated = param.GetCustomAttribute(typeof(CmdLineAbbreviationAttribute)) as CmdLineAbbreviationAttribute;
+                    CmdLineAbbreviationAttribute abbreviated = param.GetCustomAttribute<CmdLineAbbreviationAttribute>();
                     bool useAbbreviation = abbreviated != null && !_args.Contains(param.Name);
                     string argName = useAbbreviation ? abbreviated.Abbreviation : param.Name;
 
@@ -180,7 +183,7 @@ namespace CommandLinePlus.Internal
 
                 if (isValidCandidate)
                 {
-                    object resultCode = method.Invoke(instance, parameters.ToArray()) ?? SuccessResponseCode;
+                    object resultCode = method.Invoke(instance, [.. parameters]) ?? SuccessResponseCode;
                     return (RunResult.CandidateFound, (int)resultCode);
                 }
 
@@ -197,18 +200,28 @@ namespace CommandLinePlus.Internal
                 }
             }
 
-            throw new NotImplementedException();
+            return (RunResult.DefaultSubOptionUsed, DefaultSubOptionUsed);
         }
 
         private int ShowHelpForAllCommandLineProcessors(List<BaseCommandLine> processors)
         {
             if (_options.ShowHelpMessage)
+#if NET9_0_OR_GREATER
+                _display.WriteLine(Quiet, string.Format(CultureInfo.InvariantCulture, HelpOptionFormat,
+                    SetMinimumLength(_options.ParameterPrefix + "-?", _options.InternalOptionsMinimumLength), _options.ParameterSuffix, DisplayHelp));
+#else
                 _display.WriteLine(Quiet, string.Format(CultureInfo.InvariantCulture, HelpOption,
                     SetMinimumLength(_options.ParameterPrefix + "-?", _options.InternalOptionsMinimumLength), _options.ParameterSuffix, DisplayHelp));
+#endif
 
             if (_options.ShowVerbosity)
+#if NET9_0_OR_GREATER
+                _display.WriteLine(Quiet, string.Format(CultureInfo.InvariantCulture, VerbosityOptionFormat,
+                    SetMinimumLength(_options.ParameterPrefix + "-v", _options.InternalOptionsMinimumLength), _options.ParameterSuffix, DisplayVerbosity));
+#else
                 _display.WriteLine(Quiet, string.Format(CultureInfo.InvariantCulture, VerbosityOption,
                     SetMinimumLength(_options.ParameterPrefix + "-v", _options.InternalOptionsMinimumLength), _options.ParameterSuffix, DisplayVerbosity));
+#endif
 
             if (_options.ShowHelpMessage || _options.ShowVerbosity)
                 _display.WriteLine(Quiet, "\t");
@@ -263,17 +276,15 @@ namespace CommandLinePlus.Internal
         {
             _display.WriteLine(Quiet, processor.Name);
             Type processorType = processor.GetType();
-            List<string> namesProcessed = new();
+            List<string> namesProcessed = [];
 
-            List<MethodInfo> methods = processorType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.ExactBinding)
-                .Where(m => !m.IsSpecialName)
-                .ToList();
+            List<MethodInfo> methods = [.. processorType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.ExactBinding).Where(m => !m.IsSpecialName)];
 
             methods.RemoveAll(rm => _ignoreMethods.Contains(rm.Name));
 
             foreach (MethodInfo methodInfo in methods)
             {
-                if (namesProcessed.Contains(methodInfo.Name) || methodInfo.GetCustomAttribute(typeof(CmdLineHiddenAttribute)) != null)
+                if (namesProcessed.Contains(methodInfo.Name) || methodInfo.GetCustomAttribute<CmdLineHiddenAttribute>() != null)
                     continue;
 
                 _display.WriteLine(Quiet, $"{_options.SubOptionPrefix}{SetMinimumLength(methodInfo.Name, _options.SubOptionMinimumLength)}{_options.SubOptionSuffix}{GetMethodDescription(methodInfo)}");
@@ -308,11 +319,11 @@ namespace CommandLinePlus.Internal
                 string description = String.Empty;
                 string abbreviation = String.Empty;
 
-                CmdLineAbbreviationAttribute abbreviatedAttr = param.GetCustomAttribute(typeof(CmdLineAbbreviationAttribute)) as CmdLineAbbreviationAttribute;
+                CmdLineAbbreviationAttribute abbreviatedAttr = param.GetCustomAttribute<CmdLineAbbreviationAttribute>();
 
                 if (abbreviatedAttr == null)
                 {
-                    CmdLineDescriptionAttribute descriptionAttr = param.GetCustomAttribute(typeof(CmdLineDescriptionAttribute)) as CmdLineDescriptionAttribute;
+                    CmdLineDescriptionAttribute descriptionAttr = param.GetCustomAttribute<CmdLineDescriptionAttribute>();
 
                     if (descriptionAttr != null)
                         description = descriptionAttr.Description;
@@ -336,7 +347,7 @@ namespace CommandLinePlus.Internal
 
         private static string GetMethodDescription(MethodInfo methodInfo)
         {
-            CmdLineDescriptionAttribute descriptionAttr = methodInfo.GetCustomAttribute(typeof(CmdLineDescriptionAttribute)) as CmdLineDescriptionAttribute;
+            CmdLineDescriptionAttribute descriptionAttr = methodInfo.GetCustomAttribute<CmdLineDescriptionAttribute>();
 
             if (descriptionAttr == null)
                 return String.Empty;
@@ -346,7 +357,7 @@ namespace CommandLinePlus.Internal
 
         private static string GetProcessorDescription(BaseCommandLine processor)
         {
-            CmdLineDescriptionAttribute descriptionAttr = processor.GetType().GetCustomAttribute(typeof(CmdLineDescriptionAttribute)) as CmdLineDescriptionAttribute;
+            CmdLineDescriptionAttribute descriptionAttr = processor.GetType().GetCustomAttribute<CmdLineDescriptionAttribute>();
 
             if (descriptionAttr == null)
                 return String.Empty;
@@ -356,7 +367,7 @@ namespace CommandLinePlus.Internal
 
         private List<BaseCommandLine> ValidateCommandLineProcessors()
         {
-            List<BaseCommandLine> result = new();
+            List<BaseCommandLine> result = [];
             _display.WriteLine(Full, FindingProcessors);
 
             foreach (object processor in _processors)
@@ -381,7 +392,7 @@ namespace CommandLinePlus.Internal
                 }
             }
 
-            return result.OrderBy(p => p.SortOrder).ToList();
+            return [.. result.OrderBy(p => p.SortOrder)];
         }
     }
 }

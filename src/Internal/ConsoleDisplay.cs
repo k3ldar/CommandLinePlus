@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 using static CommandLinePlus.Constants;
 
@@ -8,14 +9,26 @@ namespace CommandLinePlus.Internal
 {
     internal sealed class ConsoleDisplay : IDisplay
     {
+#if NET9_0_OR_GREATER
+        private static readonly CompositeFormat DisplayInnerExceptionFormat = CompositeFormat.Parse(DisplayInnerException);
+#endif
+
         public ConsoleDisplay(ICommandLineArguments arguments)
         {
+#if NET9_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(arguments);
+#else
             if (arguments == null)
                 throw new ArgumentNullException(nameof(arguments));
+#endif
 
             Verbosity = (VerbosityLevel)arguments.Get<int>(Constants.CmdLineSettingVerbosity, 1);
 
+#if NET9_0_OR_GREATER
+            if (!Enum.IsDefined(Verbosity))
+#else
             if (!Enum.IsDefined(typeof(VerbosityLevel), Verbosity))
+#endif
                 Verbosity = VerbosityLevel.Normal;
         }
 
@@ -34,7 +47,11 @@ namespace CommandLinePlus.Internal
 
             if (exception.InnerException != null)
             {
-                InternalWriteLine(String.Format(CultureInfo.InvariantCulture, DisplayInnerException, exception.InnerException.GetType().Name));
+                #if NET9_0_OR_GREATER
+                                InternalWriteLine(String.Format(CultureInfo.InvariantCulture, DisplayInnerExceptionFormat, exception.InnerException.GetType().Name));
+                #else
+                                InternalWriteLine(String.Format(CultureInfo.InvariantCulture, DisplayInnerException, exception.InnerException.GetType().Name));
+                #endif
                 InternalWriteLine(exception.InnerException.Message);
                 LineCount++;
             }
@@ -90,8 +107,12 @@ namespace CommandLinePlus.Internal
             if (String.IsNullOrEmpty(message))
                 throw new ArgumentNullException(nameof(message));
 
-            if (args == null)
-                throw new ArgumentNullException(nameof(args));
+            #if NET9_0_OR_GREATER
+                        ArgumentNullException.ThrowIfNull(args);
+            #else
+                        if (args == null)
+                            throw new ArgumentNullException(nameof(args));
+            #endif
 
             string formattedMessage = String.Format(CultureInfo.InvariantCulture, message, args);
 

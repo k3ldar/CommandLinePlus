@@ -1,4 +1,4 @@
-# CommandLinePlus
+﻿# CommandLinePlus
 This project started because I needed a command line parser that could:
 
 - Have a primary option
@@ -11,19 +11,19 @@ myprog.exe Option SubOption -param:value
 
 
 #### Supports
-- Net7.0
-- Netstandard2.0
+- .NET 9.0
+- .NET Standard 2.0
 
 #### How it works
 
-Create a class which descends from BaseCommandLine, specify the name (primary option) and create methods (each method is a sub option)
+Create a class which descends from `BaseCommandLine`, specify the `Name` (primary option) and create methods (each method is a sub option).
 
-Add CmdLineDescriptions and CmdLineAbbreviation to methods, properties and processor classes for self describing help information.
+Add `CmdLineDescription` and `CmdLineAbbreviation` attributes to methods, parameters and processor classes for self-describing help information.
 
-In the following example we can these command lines:
+In the following example we can use these command lines:
 
 ```
-myprog.exe Plugin /p:myplugin
+myprog.exe Plugin
 myprog.exe Plugin Add -p:myplugin
 myprog.exe Plugin Remove --p:myplugin
 myprog.exe Plugin Disable /p:myplugin
@@ -31,6 +31,8 @@ myprog.exe Plugin Enable -p:myplugin
 ```
 
 ```
+    using CommandLinePlus;
+
     [CmdLineDescription("Processes plugins for entire application")]
     internal class PluginProcessor : BaseCommandLine, IDisposable
     {
@@ -106,25 +108,79 @@ myprog.exe Plugin Enable -p:myplugin
             throw new NotImplementedException();
         }
     }
-
 ```
-#### Available Paramater seperators
-The following characters can be used as param seperators
-- = (equals)
-- : (colon)
- 
-#### Available Paramater Idetifiers
+#### Wiring it up
+
+Add a reference to the `CommandLinePlus` package, create your processors, then bootstrap them from the application entry point. The demo (`CmdLineTest`) uses C# top-level statements:
+
+```csharp
+using CmdLineTest;
+
+IConsoleProcessorFactory factory = new ConsoleProcessorFactory();
+
+object[] processors = new object[]
+{
+    new PluginProcessor(),
+};
+
+IConsoleProcessor consoleProcessor = factory.Create("MyProg", processors);
+
+switch (consoleProcessor.Run(out int resultCode))
+{
+    case RunResult.CandidateFound:
+        Console.WriteLine("finished");
+        break;
+
+    case RunResult.DisplayHelp:
+        break;
+
+    default:
+        throw new InvalidOperationException("Didn't work");
+}
+
+return resultCode;
+```
+
+The demo project makes the `CommandLinePlus` types available via a global using in its `.csproj`:
+
+```xml
+<Using Include="CommandLinePlus" />
+```
+
+If you don't use that, add `using CommandLinePlus;` to your file instead. The `MyProg` argument passed to `Create` is the process name shown in help; replace it with your application's name.
+
+`Run` returns a `RunResult`:
+
+| Value | Meaning |
+| --- | --- |
+| `None` | No operation performed (default value) |
+| `DisplayHelp` | Built-in `-?` help was shown |
+| `NotEnoughCandidates` | No processor matched the primary option |
+| `TooManyCandidates` | More than one processor matched the primary option |
+| `DefaultSubOptionUsed` | Sub-option did not match a method, `Execute` was called instead |
+| `InvalidParameters` | A method matched but an argument could not be converted |
+| `CandidateFound` | A sub-option method ran successfully |
+
+#### Built-in options
+
+- `-?` (or `/?`) shows help for all processors, one processor's sub-options, or a sub-option's parameters.
+- `-v:<level>` (or `/v:<level>`) sets the verbosity level: `0` Quiet, `1` Normal, `2` Diagnostic, `3` Full. The default is `1` (Normal).
+
+#### Parameters
+
+Sub-option methods receive values from command-line parameters. Parameter names are matched case-insensitively, sub-option method names are matched case-insensitively, and the primary option name is case-sensitive by default.
+
+- `bool`, `int`, `enum` and `Guid` values are converted automatically.
+- Parameters with a default value are optional.
+- A method may return `void` or `int`; an `int` result becomes the process exit code.
+
+#### Available parameter separators
+The following characters can be used as parameter separators
+- `=` (equals)
+- `:` (colon)
+
+#### Available parameter identifiers
 The following are used to identify parameter values
- - (-) (single dash) doesn't need the brackets except in markdown :-\
- - -- (double dash)
- - / (forward slash)
-
-## Devops
-[![CodeQL](https://github.com/k3ldar/CommandLinePlus/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/k3ldar/CommandLinePlus/actions/workflows/codeql-analysis.yml) [![SonarCloud](https://github.com/k3ldar/CommandLinePlus/actions/workflows/SonarCloud.yml/badge.svg)](https://github.com/k3ldar/CommandLinePlus/actions/workflows/SonarCloud.yml) [![.NET](https://github.com/k3ldar/CommandLinePlus/actions/workflows/dotnet.yml/badge.svg)](https://github.com/k3ldar/CommandLinePlus/actions/workflows/dotnet.yml)
-
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=vulnerabilities)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus) [![Bugs](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=bugs)](https://sonarcloud.io/summary/overalloverall?id=k3ldar_CommandLinePlus) [![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=code_smells)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus) [![Technical Debt](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=sqale_index)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus)
-
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=reliability_rating)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus) [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus) [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=security_rating)](https://sonarcloud.io/summary/overall?id=k3ldar_CommandLinePlus) 
-
-[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=k3ldar_CommandLinePlus) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=k3ldar_CommandLinePlus&metric=coverage)](https://sonarcloud.io/summary/new_code?id=k3ldar_CommandLinePlus)
-
+- `-` (single dash)
+- `--` (double dash)
+- `/` (forward slash)
