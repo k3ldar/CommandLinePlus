@@ -113,7 +113,7 @@ namespace CommandLinePlus.Internal
                 args.Add($"{item.Key}={item.Value}");
             }
 
-            return args.ToArray();
+            return [.. args];
         }
 
         #endregion ICommandLine Methods

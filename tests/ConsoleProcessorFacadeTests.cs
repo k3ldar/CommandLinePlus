@@ -1,13 +1,10 @@
-﻿using System;
-using System.Diagnostics.CodeAnalysis;
-
-using CommandLinePlus;
+﻿using CommandLinePlus;
 using CommandLinePlus.Internal;
-
 using CommandLinePlusTests.Mocks;
 using CommandLinePlusTests.TestProcessors;
-
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CommandLinePlusTests
 {
@@ -75,11 +72,11 @@ namespace CommandLinePlusTests
         {
             ICommandLineArguments args = new CommandLineArguments(new string[] { "--?" });
             MockDisplay mockDisplay = new();
-            ConsoleProcessorFacade sut = new("TestSuite", 
-                new object[] 
-                { 
-                    new InvalidProcessor() 
-                }, 
+            ConsoleProcessorFacade sut = new("TestSuite",
+                new object[]
+                {
+                    new InvalidProcessor()
+                },
                 args, mockDisplay);
 
             sut.Run(out int _);
@@ -164,9 +161,9 @@ namespace CommandLinePlusTests
         public void Run_SubOptionFound_WithOptionalParams_CallsRequiredMethod()
         {
             TestProcessorWithMultipleSubOptionCandidates testProcessor = new();
-            ICommandLineArguments args = new CommandLineArguments(new string[] 
-                { 
-                    "Option", "Test", 
+            ICommandLineArguments args = new CommandLineArguments(new string[]
+                {
+                    "Option", "Test",
                     "/a=\"a2f119a9-d030-4025-b122-a00a32288d94\"",
                     "-b:hello",
                     "--c=world"
@@ -211,7 +208,7 @@ namespace CommandLinePlusTests
             RunResult result = sut.Run(out int _);
             Assert.AreEqual(RunResult.InvalidParameters, result);
             Assert.AreEqual(6, mockDisplay.Lines.Count);
-            Assert.AreEqual("Could not convert argument a (not a guid) to Guid - Guid should contain 32 digits with 4 dashes (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).", mockDisplay.Lines[5]);
+            Assert.AreEqual("Could not convert argument a (not a guid) to Guid - Unrecognized Guid format.", mockDisplay.Lines[5]);
         }
 
         [TestMethod]

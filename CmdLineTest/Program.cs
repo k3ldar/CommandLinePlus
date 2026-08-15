@@ -3,10 +3,10 @@ using CmdLineTest;
 
 IConsoleProcessorFactory factory = new ConsoleProcessorFactory();
 
-object[] processors = new object[]
-{
+object[] processors =
+[
     new PluginProcessor(),
-};
+];
 
 IConsoleProcessor consoleProcessor = factory.Create("MyProg", processors);
 
