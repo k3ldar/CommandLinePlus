@@ -25,6 +25,7 @@
 myprog.exe Option Sub -p1:test /p3:test</Description>
     <PackageProjectUrl>https://github.com/k3ldar/CommandLinePlus</PackageProjectUrl>
     <RepositoryUrl>https://github.com/k3ldar/CommandLinePlus</RepositoryUrl>
+    <Copyright>Copyright (c) 2022 - 2026 Simon Carter.  All rights reserved.</Copyright>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
@@ -91,7 +92,7 @@ myprog.exe Option Sub -p1:test /p3:test</Description>
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="readme.md" Pack="true" PackagePath=""/>
+    <None Include="readme.md" Pack="true" PackagePath="" />
   </ItemGroup>
 	
   <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(Configuration)|$(CodeSignAssembly)'=='Release|true'">
